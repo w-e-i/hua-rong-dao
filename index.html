@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>时易中使命愿景华容道</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft Yahei", sans-serif;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background-color: #f5f5f5;
+            padding: 20px;
+        }
+
+        .game-container {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        /* 4行9列网格，每个块60px，总尺寸540×240px，匹配原图比例 */
+        .puzzle-grid {
+            display: grid;
+            grid-template-columns: repeat(9, 60px);
+            grid-template-rows: repeat(4, 60px);
+            gap: 1px; /* 极窄间隙，拼接后更接近完整图片 */
+            margin-bottom: 20px;
+        }
+
+        .puzzle-item {
+            width: 60px;
+            height: 60px;
+            /* 替换为最新上传的背景图链接（核心修改点） */
+            background-image: url('https://p11-flow-imagex-download-sign.byteimg.com/tos-cn-i-a9rns2rl98/3a87a14cc7444bc6bf8c99b895050646.png~tplv-a9rns2rl98-24:720:720.png?lk3s=8e244e95&rcl=20260302161250DDBCE5DCC173C29B1C4A&rrcfp=8a172a1a&x-expires=1773043970&x-signature=bGMGcvXOYGdxelRQYSRdz1Sqm%2Bs%3D');
+            background-repeat: no-repeat;
+            /* 强制适配拼图总尺寸，保证图片完整无变形 */
+            background-size: 540px 240px;
+            cursor: pointer;
+            border-radius: 3px;
+            transition: all 0.2s ease;
+            border: 1px solid transparent;
+        }
+
+        /* 鼠标悬浮高亮，提升交互体验 */
+        .puzzle-item:hover {
+            opacity: 0.95;
+            border-color: #2b78e4;
+            transform: scale(1.02);
+        }
+
+        /* 空白块样式（灰色，无背景图） */
+        .empty-item {
+            background-color: #e8e8e8;
+            background-image: none;
+            cursor: default;
+        }
+
+        .empty-item:hover {
+            opacity: 1;
+            border-color: transparent;
+            transform: none;
+        }
+
+        /* 控制按钮样式（品牌蓝，更贴合主题） */
+        .control-btn {
+            padding: 12px 24px;
+            font-size: 16px;
+            background-color: #2b78e4;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 0 8px;
+            transition: background-color 0.2s;
+        }
+
+        .control-btn:hover {
+            background-color: #1d62c4;
+        }
+
+        /* 提示信息（成功绿色，醒目） */
+        .message {
+            margin-top: 18px;
+            font-size: 20px;
+            color: #28a745;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        /* 标题样式（增加品牌感） */
+        .game-title {
+            font-size: 24px;
+            color: #2b78e4;
+            font-weight: bold;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="game-title">时易中使命愿景华容道</div>
+        <div class="puzzle-grid" id="puzzleGrid"></div>
+        <div style="margin-top: 15px; text-align: center;">
+            <button class="control-btn" id="resetBtn">重置拼图</button>
+            <button class="control-btn" id="showAnswerBtn">显示答案</button>
+        </div>
+        <div class="message" id="message"></div>
+    </div>
+
+    <script>
+        // 核心配置（固定4行9列，空白块答案位置：最后一行最后一列）
+        const CONFIG = {
+            ROWS: 4,
+            COLS: 9,
+            BLOCK_SIZE: 60,
+            EMPTY_INIT_POS: { row: 1, col: 4 }, // 打乱时初始空白块位置
+            EMPTY_ANSWER_POS: { row: 3, col: 8 } // 答案状态空白块位置（最后一行最后一列）
+        };
+
+        // 游戏状态变量
+        let puzzleMatrix = [];
+        let emptyPos = { ...CONFIG.EMPTY_INIT_POS };
+
+        // 初始化游戏
+        function initGame() {
+            // 构建原始位置矩阵
+            puzzleMatrix = Array(CONFIG.ROWS).fill().map((_, row) => 
+                Array(CONFIG.COLS).fill().map((_, col) => {
+                    return (row === emptyPos.row && col === emptyPos.col) 
+                        ? null 
+                        : { originalRow: row, originalCol: col };
+                })
+            );
+
+            // 打乱拼图（200次交换，保证可解且足够乱）
+            shufflePuzzle();
+            // 渲染拼图
+            renderPuzzle();
+            // 清空提示
+            document.getElementById('message').textContent = '';
+        }
+
+        // 打乱拼图逻辑（交换空白块相邻块）
+        function shufflePuzzle() {
+            const directions = [[-1,0], [1,0], [0,-1], [0,1]];
+            for (let i = 0; i < 200; i++) {
+                const [dr, dc] = directions[Math.floor(Math.random() * 4)];
+                const newRow = emptyPos.row + dr;
+                const newCol = emptyPos.col + dc;
+
+                if (newRow >= 0 && newRow < CONFIG.ROWS && newCol >= 0 && newCol < CONFIG.COLS) {
+                    // 交换数据
+                    [puzzleMatrix[emptyPos.row][emptyPos.col], puzzleMatrix[newRow][newCol]] = 
+                    [puzzleMatrix[newRow][newCol], puzzleMatrix[emptyPos.row][emptyPos.col]];
+                    // 更新空白块位置
+                    emptyPos = { row: newRow, col: newCol };
+                }
+            }
+        }
+
+        // 渲染拼图（核心：根据原始位置计算背景偏移）
+        function renderPuzzle() {
+            const grid = document.getElementById('puzzleGrid');
+            grid.innerHTML = '';
+
+            for (let row = 0; row < CONFIG.ROWS; row++) {
+                for (let col = 0; col < CONFIG.COLS; col++) {
+                    const block = document.createElement('div');
+                    block.className = 'puzzle-item';
+                    block.dataset.row = row;
+                    block.dataset.col = col;
+
+                    if (puzzleMatrix[row][col] === null) {
+                        block.classList.add('empty-item');
+                    } else {
+                        const { originalRow, originalCol } = puzzleMatrix[row][col];
+                        block.style.backgroundPosition = `-${originalCol * CONFIG.BLOCK_SIZE}px -${originalRow * CONFIG.BLOCK_SIZE}px`;
+                        block.addEventListener('click', handleBlockClick);
+                    }
+
+                    grid.appendChild(block);
+                }
+            }
+        }
+
+        // 拼图块点击事件
+        function handleBlockClick(e) {
+            const clickRow = parseInt(e.target.dataset.row);
+            const clickCol = parseInt(e.target.dataset.col);
+
+            // 检查是否与空白块相邻
+            const isAdjacent = 
+                (clickRow === emptyPos.row && Math.abs(clickCol - emptyPos.col) === 1) ||
+                (clickCol === emptyPos.col && Math.abs(clickRow - emptyPos.row) === 1);
+
+            if (isAdjacent) {
+                // 交换块数据
+                [puzzleMatrix[emptyPos.row][emptyPos.col], puzzleMatrix[clickRow][clickCol]] = 
+                [puzzleMatrix[clickRow][clickCol], puzzleMatrix[emptyPos.row][emptyPos.col]];
+                // 更新空白块位置
+                emptyPos = { row: clickRow, col: clickCol };
+                // 重新渲染
+                renderPuzzle();
+                // 检查胜利
+                checkWin();
+            }
+        }
+
+        // 胜利判定（空白块在答案位置+所有块归位）
+        function checkWin() {
+            let isComplete = true;
+
+            // 先检查空白块位置
+            if (emptyPos.row !== CONFIG.EMPTY_ANSWER_POS.row || emptyPos.col !== CONFIG.EMPTY_ANSWER_POS.col) {
+                isComplete = false;
+            } else {
+                // 检查所有非空白块
+                for (let row = 0; row < CONFIG.ROWS; row++) {
+                    for (let col = 0; col < CONFIG.COLS; col++) {
+                        if (row === emptyPos.row && col === emptyPos.col) continue;
+                        const block = puzzleMatrix[row][col];
+                        if (block.originalRow !== row || block.originalCol !== col) {
+                            isComplete = false;
+                            break;
+                        }
+                    }
+                    if (!isComplete) break;
+                }
+            }
+
+            if (isComplete) {
+                document.getElementById('message').textContent = '恭喜！你已拼出时易中完整的使命愿景啦！';
+            }
+        }
+
+        // 显示答案（空白块固定在最后一行最后一列）
+        function showAnswer() {
+            puzzleMatrix = Array(CONFIG.ROWS).fill().map((_, row) => 
+                Array(CONFIG.COLS).fill().map((_, col) => {
+                    return (row === CONFIG.EMPTY_ANSWER_POS.row && col === CONFIG.EMPTY_ANSWER_POS.col)
+                        ? null
+                        : { originalRow: row, originalCol: col };
+                })
+            );
+            emptyPos = { ...CONFIG.EMPTY_ANSWER_POS };
+            renderPuzzle();
+            document.getElementById('message').textContent = '答案已显示';
+        }
+
+        // 绑定按钮事件
+        document.getElementById('resetBtn').addEventListener('click', initGame);
+        document.getElementById('showAnswerBtn').addEventListener('click', showAnswer);
+
+        // 页面加载初始化
+        window.addEventListener('load', initGame);
+    </script>
+</body>
+</html>
